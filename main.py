@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Request, Form, File, UploadFile
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
-import google.generativeai as genai
+from openai import OpenAI
 import os
 import json
 import re
@@ -13,8 +13,10 @@ load_dotenv()
 app = FastAPI()
 templates = Jinja2Templates(directory="templates")
 
-genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
-model = genai.GenerativeModel("gemini-3.8-flash")
+client = OpenAI(
+    base_url="https://openrouter.ai/api/v1",
+    api_key=os.getenv("OPENROUTER_API_KEY"),
+)
 
 STOCK_PROMPT = """
 당신은 전문 주식 분석가입니다.
@@ -67,6 +69,15 @@ VALUE_PROMPT = """
 위 종목들을 표로 정리하고, 가치투자자의 입장에서 저평가 이유를 한 줄씩 설명해줘.
 """
 
+def ask_ai(prompt: str, model: str = "meta-llama/llama-3.3-70b-instruct:free"):
+    completion = client.chat.completions.create(
+        model=model,
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0.3,
+        max_tokens=2048
+    )
+    return completion.choices[0].message.content
+
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request):
     return templates.TemplateResponse(
@@ -79,8 +90,7 @@ async def home(request: Request):
 async def analyze_stock(request: Request, ticker: str = Form(...)):
     try:
         prompt = STOCK_PROMPT.format(ticker=ticker.strip())
-        response = model.generate_content(prompt)
-        text = response.text.strip()
+        text = ask_ai(prompt)
         json_match = re.search(r'\{.*\}', text, re.DOTALL)
         data = json.loads(json_match.group()) if json_match else None
         return templates.TemplateResponse(
@@ -101,11 +111,19 @@ async def analyze_chart(request: Request, image: UploadFile = File(...)):
         image_data = await image.read()
         image_base64 = base64.b64encode(image_data).decode("utf-8")
 
-        response = model.generate_content([
-            CHART_PROMPT,
-            {"mime_type": image.content_type, "data": image_base64}
-        ])
-        text = response.text
+        completion = client.chat.completions.create(
+            model="meta-llama/llama-3.2-11b-vision-instruct:free",
+            messages=[{
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": CHART_PROMPT},
+                    {"type": "image_url", "image_url": {"url": f"data:{image.content_type};base64,{image_base64}"}}
+                ]
+            }],
+            temperature=0.3,
+            max_tokens=2048
+        )
+        text = completion.choices[0].message.content
 
         json_match = re.search(r'\{.*\}', text, re.DOTALL)
         extra = json.loads(json_match.group()) if json_match else {}
@@ -125,11 +143,11 @@ async def analyze_chart(request: Request, image: UploadFile = File(...)):
 @app.get("/value-investing", response_class=HTMLResponse)
 async def value_investing(request: Request):
     try:
-        response = model.generate_content(VALUE_PROMPT)
+        text = ask_ai(VALUE_PROMPT)
         return templates.TemplateResponse(
             request=request,
             name="index.html",
-            context={"mode": "value", "value_result": response.text}
+            context={"mode": "value", "value_result": text}
         )
     except Exception as e:
         return templates.TemplateResponse(
