@@ -69,7 +69,11 @@ VALUE_PROMPT = """
 
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request):
-    return templates.TemplateResponse("index.html", {"request": request, "mode": "home"})
+    return templates.TemplateResponse(
+        request=request,
+        name="index.html",
+        context={"mode": "home"}
+    )
 
 @app.post("/analyze-stock", response_class=HTMLResponse)
 async def analyze_stock(request: Request, ticker: str = Form(...)):
@@ -79,19 +83,17 @@ async def analyze_stock(request: Request, ticker: str = Form(...)):
         text = response.text.strip()
         json_match = re.search(r'\{.*\}', text, re.DOTALL)
         data = json.loads(json_match.group()) if json_match else None
-        return templates.TemplateResponse("index.html", {
-            "request": request,
-            "mode": "stock",
-            "result": data,
-            "ticker": ticker
-        })
+        return templates.TemplateResponse(
+            request=request,
+            name="index.html",
+            context={"mode": "stock", "result": data, "ticker": ticker}
+        )
     except Exception as e:
-        return templates.TemplateResponse("index.html", {
-            "request": request,
-            "mode": "stock",
-            "error": str(e),
-            "ticker": ticker
-        })
+        return templates.TemplateResponse(
+            request=request,
+            name="index.html",
+            context={"mode": "stock", "error": str(e), "ticker": ticker}
+        )
 
 @app.post("/analyze-chart", response_class=HTMLResponse)
 async def analyze_chart(request: Request, image: UploadFile = File(...)):
@@ -108,31 +110,30 @@ async def analyze_chart(request: Request, image: UploadFile = File(...)):
         json_match = re.search(r'\{.*\}', text, re.DOTALL)
         extra = json.loads(json_match.group()) if json_match else {}
 
-        return templates.TemplateResponse("index.html", {
-            "request": request,
-            "mode": "chart",
-            "chart_result": text,
-            "extra": extra
-        })
+        return templates.TemplateResponse(
+            request=request,
+            name="index.html",
+            context={"mode": "chart", "chart_result": text, "extra": extra}
+        )
     except Exception as e:
-        return templates.TemplateResponse("index.html", {
-            "request": request,
-            "mode": "chart",
-            "error": str(e)
-        })
+        return templates.TemplateResponse(
+            request=request,
+            name="index.html",
+            context={"mode": "chart", "error": str(e)}
+        )
 
 @app.get("/value-investing", response_class=HTMLResponse)
 async def value_investing(request: Request):
     try:
         response = model.generate_content(VALUE_PROMPT)
-        return templates.TemplateResponse("index.html", {
-            "request": request,
-            "mode": "value",
-            "value_result": response.text
-        })
+        return templates.TemplateResponse(
+            request=request,
+            name="index.html",
+            context={"mode": "value", "value_result": response.text}
+        )
     except Exception as e:
-        return templates.TemplateResponse("index.html", {
-            "request": request,
-            "mode": "value",
-            "error": str(e)
-        })
+        return templates.TemplateResponse(
+            request=request,
+            name="index.html",
+            context={"mode": "value", "error": str(e)}
+        )
