@@ -113,10 +113,38 @@ async def analyze_chart(request: Request, image: UploadFile = File(...)):
 
         completion = client.chat.completions.create(
             model="meta-llama/llama-3.2-11b-vision-instruct",
-            messages=[{
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": CHART_PROMPT},
-                    {"type": "image_url", "image_url": {"url": f"data:{image.content_type};base64,{image_base64}"}}
-                ]
-            }],
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": CHART_PROMPT},
+                        {
+                            "type": "image_url",
+                            "image_url": {"url": f"data:{image.content_type};base64,{image_base64}"}
+                        }
+                    ]
+                }
+            ],
+            temperature=0.3,
+            max_tokens=2048
+        )
+        text = completion.choices[0].message.content
+
+        json_match = re.search(r'\{.*\}', text, re.DOTALL)
+        extra = json.loads(json_match.group()) if json_match else {}
+
+        return templates.TemplateResponse(
+            request=request,
+            name="index.html",
+            context={"mode": "chart", "chart_result": text, "extra": extra}
+        )
+    except Exception as e:
+        return templates.TemplateResponse(
+            request=request,
+            name="index.html",
+            context={"mode": "chart", "error": str(e)}
+        )
+
+@app.get("/value-investing", response_class=HTMLResponse)
+async def value_investing(request: Request):
+    try:
