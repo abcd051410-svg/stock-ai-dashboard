@@ -69,7 +69,7 @@ VALUE_PROMPT = """
 위 종목들을 표로 정리하고, 가치투자자의 입장에서 저평가 이유를 한 줄씩 설명해줘.
 """
 
-def ask_ai(prompt: str, model: str = "meta-llama/llama-3.3-70b-instruct:free"):
+def ask_ai(prompt: str, model: str = "meta-llama/llama-3.3-70b-instruct"):
     completion = client.chat.completions.create(
         model=model,
         messages=[{"role": "user", "content": prompt}],
@@ -112,7 +112,7 @@ async def analyze_chart(request: Request, image: UploadFile = File(...)):
         image_base64 = base64.b64encode(image_data).decode("utf-8")
 
         completion = client.chat.completions.create(
-            model="meta-llama/llama-3.2-11b-vision-instruct:free",
+            model="meta-llama/llama-3.2-11b-vision-instruct",
             messages=[{
                 "role": "user",
                 "content": [
@@ -120,38 +120,3 @@ async def analyze_chart(request: Request, image: UploadFile = File(...)):
                     {"type": "image_url", "image_url": {"url": f"data:{image.content_type};base64,{image_base64}"}}
                 ]
             }],
-            temperature=0.3,
-            max_tokens=2048
-        )
-        text = completion.choices[0].message.content
-
-        json_match = re.search(r'\{.*\}', text, re.DOTALL)
-        extra = json.loads(json_match.group()) if json_match else {}
-
-        return templates.TemplateResponse(
-            request=request,
-            name="index.html",
-            context={"mode": "chart", "chart_result": text, "extra": extra}
-        )
-    except Exception as e:
-        return templates.TemplateResponse(
-            request=request,
-            name="index.html",
-            context={"mode": "chart", "error": str(e)}
-        )
-
-@app.get("/value-investing", response_class=HTMLResponse)
-async def value_investing(request: Request):
-    try:
-        text = ask_ai(VALUE_PROMPT)
-        return templates.TemplateResponse(
-            request=request,
-            name="index.html",
-            context={"mode": "value", "value_result": text}
-        )
-    except Exception as e:
-        return templates.TemplateResponse(
-            request=request,
-            name="index.html",
-            context={"mode": "value", "error": str(e)}
-        )
