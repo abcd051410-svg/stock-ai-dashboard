@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock AI Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body class="bg-gray-950 text-white min-h-screen">
+
+<div class="max-w-5xl mx-auto px-4 py-8">
+
+    <!-- 헤더 -->
+    <div class="text-center mb-10">
+        <h1 class="text-3xl md:text-4xl font-bold bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent">
+            Stock AI Dashboard
+        </h1>
+        <p class="text-gray-400 mt-2">Gemini 기반 주식 분석 & 가치투자 발굴</p>
+    </div>
+
+    <!-- 메뉴 -->
+    <div class="flex flex-wrap justify-center gap-3 mb-10">
+        <a href="/" class="px-5 py-2.5 rounded-full bg-gray-800 hover:bg-gray-700 transition text-sm">종목 분석</a>
+        <a href="/#chart" class="px-5 py-2.5 rounded-full bg-gray-800 hover:bg-gray-700 transition text-sm">차트 분석</a>
+        <a href="/value-investing" class="px-5 py-2.5 rounded-full bg-gray-800 hover:bg-gray-700 transition text-sm">가치투자 발굴</a>
+    </div>
+
+    {% if error %}
+    <div class="bg-red-900/40 border border-red-700 text-red-200 p-4 rounded-xl mb-8 text-center">
+        오류: {{ error }}
+    </div>
+    {% endif %}
+
+    <!-- 종목 분석 -->
+    {% if mode == "home" or mode == "stock" %}
+    <div class="bg-gray-900 rounded-2xl p-6 border border-gray-800 mb-8">
+        <h2 class="text-xl font-semibold mb-4">종목 분석</h2>
+        <form action="/analyze-stock" method="post" class="flex gap-3">
+            <input type="text" name="ticker" placeholder="예: 삼성전자, AAPL, TQQQ"
+                   class="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 focus:outline-none focus:border-cyan-500"
+                   value="{{ ticker or '' }}" required>
+            <button type="submit" class="bg-cyan-600 hover:bg-cyan-500 px-6 py-3 rounded-xl font-medium transition">
+                분석하기
+            </button>
+        </form>
+    </div>
+    {% endif %}
+
+    {% if mode == "stock" and result %}
+    <div class="space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="bg-gray-900 rounded-2xl p-5 border border-gray-800">
+                <p class="text-gray-400 text-sm">적정 매수가</p>
+                <p class="text-2xl font-bold text-green-400 mt-1">
+                    {% if result.currency == 'KRW' %}₩{% else %}${% endif %}{{ result.fair_buy_price }}
+                </p>
+            </div>
+            <div class="bg-gray-900 rounded-2xl p-5 border border-gray-800">
+                <p class="text-gray-400 text-sm">목표 매도가</p>
+                <p class="text-2xl font-bold text-blue-400 mt-1">
+                    {% if result.currency == 'KRW' %}₩{% else %}${% endif %}{{ result.target_price }}
+                </p>
+            </div>
+            <div class="bg-gray-900 rounded-2xl p-5 border border-gray-800">
+                <p class="text-gray-400 text-sm">기계적 손절가</p>
+                <p class="text-2xl font-bold text-red-400 mt-1">
+                    {% if result.currency == 'KRW' %}₩{% else %}${% endif %}{{ result.stop_loss }}
+                </p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-4">
+            <div class="bg-gray-900 rounded-2xl p-5 text-center border border-gray-800">
+                <p class="text-gray-400 text-sm">기대수익</p>
+                <p class="text-2xl font-bold text-green-400">+{{ result.expected_return }}%</p>
+            </div>
+            <div class="bg-gray-900 rounded-2xl p-5 text-center border border-gray-800">
+                <p class="text-gray-400 text-sm">예상손실</p>
+                <p class="text-2xl font-bold text-red-400">-{{ result.expected_loss }}%</p>
+            </div>
+            <div class="bg-gray-900 rounded-2xl p-5 text-center border border-gray-800">
+                <p class="text-gray-400 text-sm">손익비</p>
+                <p class="text-2xl font-bold text-cyan-400">{{ result.risk_reward }}</p>
+            </div>
+        </div>
+
+        <div class="bg-gray-900 rounded-2xl p-6 border border-gray-800">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold">종합 점수</h3>
+                <span class="text-3xl font-bold text-cyan-400">{{ result.score }}점</span>
+            </div>
+            <ul class="space-y-2">
+                {% for reason in result.score_reason %}
+                <li class="flex gap-2 text-gray-300">
+                    <span class="text-cyan-400">✓</span> {{ reason }}
+                </li>
+                {% endfor %}
+            </ul>
+            <p class="mt-4 text-gray-400">{{ result.summary }}</p>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- 차트 분석 -->
+    <div id="chart" class="bg-gray-900 rounded-2xl p-6 border border-gray-800 mb-8 mt-10">
+        <h2 class="text-xl font-semibold mb-4">차트 기술적 분석</h2>
+        <p class="text-gray-400 text-sm mb-4">일봉 차트 이미지를 올려주세요</p>
+        <form action="/analyze-chart" method="post" enctype="multipart/form-data">
+            <input type="file" name="image" accept="image/*" required
+                   class="block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:bg-cyan-600 file:text-white mb-4">
+            <button type="submit" class="bg-cyan-600 hover:bg-cyan-500 px-6 py-3 rounded-xl font-medium transition">
+                차트 분석하기
+            </button>
+        </form>
+    </div>
+
+    {% if mode == "chart" and chart_result %}
+    <div class="bg-gray-900 rounded-2xl p-6 border border-gray-800">
+        <div class="whitespace-pre-wrap leading-relaxed">{{ chart_result }}</div>
+    </div>
+    {% endif %}
+
+    <!-- 가치투자 -->
+    {% if mode == "value" %}
+    <div class="bg-gray-900 rounded-2xl p-6 border border-gray-800">
+        <h2 class="text-xl font-semibold mb-6">워런 버핏 스타일 가치투자 종목 발굴</h2>
+        <div class="whitespace-pre-wrap leading-relaxed">
+            {{ value_result }}
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+</body>
+</html>
