@@ -1,6 +1,6 @@
 fastapi
 uvicorn
-google-generativeai
+openai
 python-dotenv
 jinja2
 python-multipart
