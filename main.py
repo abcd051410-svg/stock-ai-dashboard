@@ -14,7 +14,7 @@ app = FastAPI()
 templates = Jinja2Templates(directory="templates")
 
 genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
-model =
+model = genai.GenerativeModel("gemini-3.8-flash")
 
 STOCK_PROMPT = """
 당신은 전문 주식 분석가입니다.
